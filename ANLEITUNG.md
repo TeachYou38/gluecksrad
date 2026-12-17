@@ -19,7 +19,7 @@ Ab hier läuft das Rad bereits – Einstellungen dann nur lokal pro Gerät.
 ## 3. Live-Sync Laptop → iPad (Firebase, kostenlos, ca. 10 Min.)
 1. console.firebase.google.com → **Projekt hinzufügen** (z. B. `smv-gluecksrad`, Analytics aus).
 2. **Build → Realtime Database → Datenbank erstellen** → Standort *europe-west1* → „Im gesperrten Modus starten“.
-3. Tab **Regeln** → Inhalt komplett ersetzen, `DEINE@MAIL.de` an allen 5 Stellen anpassen → Veröffentlichen:
+3. Tab **Regeln** → Inhalt komplett ersetzen durch den Inhalt von `firebase-rules.json` (identisch mit dem Block hier), `DEINE@MAIL.de` an allen 5 Stellen anpassen → Veröffentlichen:
    ```json
    {
      "rules": {

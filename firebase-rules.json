@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "gluecksrad": {
+      ".read": true,
+      "config": { ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'" },
+      "sounds": { ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'" },
+      "stats": {
+        "$day": {
+          ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'",
+          "$prize": {
+            ".write": true,
+            ".validate": "newData.isNumber() && ((auth != null && auth.token.email === 'DEINE@MAIL.de') || newData.val() === (data.exists() ? data.val() : 0) + 1)"
+          }
+        }
+      }
+    }
+  }
+}
