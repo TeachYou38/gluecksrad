@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Glücksrad">
+<meta name="theme-color" content="#ffffff">
+<title>SMV Glücksrad – Louis-Lepoix-Schule</title>
+<link rel="apple-touch-icon" href="logo.png">
+<link rel="icon" href="logo.png">
+<style>
+:root{
+  --orange:#F5A826;--lila:#A68ABA;--gruen:#95BF3B;--gelb:#FBEB4A;
+  --blau:#1FA4D9;--rot:#EA6A29;--tuerkis:#87CBCE;--grau:#717273;
+  --ink:#2b2d30;--line:#e3e5e8;--bg:#ffffff;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--font);overflow:hidden;touch-action:manipulation}
+button,input,select{font:inherit}
+
+/* ---------- Bühne ---------- */
+#app{position:fixed;inset:0;display:grid;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));gap:12px;
+  background:
+    radial-gradient(circle at 8% 92%, rgba(31,164,217,.10), transparent 32%),
+    radial-gradient(circle at 92% 8%, rgba(166,138,186,.12), transparent 30%),
+    #fff;}
+@media (orientation:portrait){
+  #app{grid-template-rows:auto 1fr auto;grid-template-areas:"brand" "wheel" "btn"}
+  #brand{justify-content:center}
+}
+@media (orientation:landscape){
+  #app{grid-template-columns:minmax(260px,34%) 1fr;grid-template-rows:1fr auto;grid-template-areas:"brand wheel" "btn wheel"}
+  #brand{flex-direction:column;justify-content:center}
+}
+#brand{grid-area:brand;display:flex;align-items:center;gap:18px;min-height:0}
+#logo{width:min(70vw,420px);max-width:100%;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:default;transition:transform .15s}
+#logo.pressing{transform:scale(.97)}
+@media (orientation:portrait){#logo{width:min(62vw,420px)}}
+@media (orientation:landscape){#logo{width:min(100%,460px)}}
+#smv{font-weight:800;letter-spacing:.18em;color:var(--grau);font-size:clamp(22px,4vmin,40px);text-align:center;line-height:1.1}
+#smv small{display:block;font-weight:600;letter-spacing:.06em;font-size:.45em;margin-top:6px;color:#9a9b9c}
+
+#wheelArea{grid-area:wheel;position:relative;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center}
+#wheelBox{position:relative}
+#wheel{display:block;border-radius:50%;box-shadow:0 18px 50px rgba(0,0,0,.18),0 0 0 6px #fff,0 0 0 10px #e9eaec;will-change:transform}
+#pointer{position:absolute;left:50%;top:-6px;width:0;height:0;transform-origin:50% 8%;z-index:3;filter:drop-shadow(0 3px 3px rgba(0,0,0,.3))}
+#pointer svg{display:block;transform:translateX(-50%)}
+#pointer.tick{animation:tick .09s ease-out}
+@keyframes tick{0%{transform:rotate(0)}40%{transform:rotate(-14deg)}100%{transform:rotate(0)}}
+#hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.2),inset 0 0 0 4px #eceef0;display:grid;place-items:center;z-index:2;pointer-events:none}
+#hub .sq{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;width:56%;aspect-ratio:1}
+#hub .sq i{display:block;border-radius:1px}
+
+#spinBtn{grid-area:btn;justify-self:center;align-self:center;width:min(100%,560px);min-height:96px;border:0;border-radius:28px;
+  background:linear-gradient(180deg,#2db3e8,var(--blau));color:#fff;font-size:clamp(30px,5.2vmin,52px);font-weight:900;letter-spacing:.08em;
+  box-shadow:0 10px 0 #157aa3,0 18px 30px rgba(31,164,217,.35);cursor:pointer;user-select:none;-webkit-user-select:none;transition:transform .08s,box-shadow .08s,filter .2s}
+#spinBtn:active{transform:translateY(6px);box-shadow:0 4px 0 #157aa3,0 8px 16px rgba(31,164,217,.35)}
+#spinBtn:disabled{filter:grayscale(.6) brightness(.95);cursor:default;transform:translateY(6px);box-shadow:0 4px 0 #157aa3}
+@media (orientation:landscape){#spinBtn{min-height:110px}}
+
+#syncDot{position:fixed;right:10px;bottom:8px;width:9px;height:9px;border-radius:50%;background:#ccc;opacity:.55;z-index:5}
+#syncDot.on{background:var(--gruen)}#syncDot.err{background:var(--rot)}
+
+/* ---------- Ergebnis ---------- */
+#result{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,22,26,.55);z-index:20;padding:24px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#result.show{display:flex;animation:fade .25s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+#resultCard{background:#fff;border-radius:28px;padding:34px 40px 28px;text-align:center;max-width:560px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.35);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+#resultCard .kicker{font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:18px;color:var(--grau)}
+#resultCard.main .kicker{color:var(--rot)}
+#resultCard h2{font-size:clamp(34px,6vmin,56px);margin:10px 0 6px;line-height:1.05}
+#resultCard img{max-width:60%;max-height:34vh;object-fit:contain;margin:12px auto 4px;display:block}
+#resultCard .hint{margin-top:18px;color:#9a9b9c;font-size:16px}
+#resultCard .bar{height:8px;border-radius:4px;margin:-34px -40px 26px;border-top-left-radius:28px;border-top-right-radius:28px;background:linear-gradient(90deg,var(--orange),var(--gelb),var(--gruen),var(--tuerkis),var(--blau),var(--lila),var(--rot))}
+
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:30}
+
+/* ---------- PIN ---------- */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,22,26,.5);z-index:40}
+.modal.show{display:flex}
+#pinBox{background:#fff;border-radius:24px;padding:24px;width:320px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+#pinBox h3{margin:4px 0 14px}
+#pinDots{display:flex;gap:12px;justify-content:center;margin-bottom:16px;min-height:18px}
+#pinDots i{width:14px;height:14px;border-radius:50%;background:#d9dbde}#pinDots i.f{background:var(--blau)}
+#pinBox.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+#pinPad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#pinPad button{height:62px;border-radius:14px;border:1px solid var(--line);background:#f7f8f9;font-size:24px;font-weight:600;cursor:pointer}
+#pinPad button:active{background:#e8eaed}
+
+/* ---------- Admin ---------- */
+#admin{position:fixed;inset:0;background:#f4f5f7;z-index:50;display:none;flex-direction:column;overflow:hidden}
+#admin.show{display:flex}
+#adminTop{display:flex;align-items:center;gap:12px;padding:12px 18px;padding-top:max(12px,env(safe-area-inset-top));background:#fff;border-bottom:1px solid var(--line)}
+#adminTop h1{font-size:18px;margin:0;flex:1}
+#adminTabs{display:flex;gap:4px;padding:8px 14px 0;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+#adminTabs button{border:0;background:none;padding:10px 14px;border-bottom:3px solid transparent;font-weight:600;color:#666;cursor:pointer;white-space:nowrap}
+#adminTabs button.act{color:var(--ink);border-color:var(--blau)}
+#adminBody{flex:1;overflow:auto;padding:18px;padding-bottom:60px;-webkit-overflow-scrolling:touch}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;max-width:980px}
+.card h3{margin:0 0 10px;font-size:16px}
+.muted{color:#7a7c80;font-size:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer;font-weight:600}
+.btn.pri{background:var(--blau);border-color:var(--blau);color:#fff}
+.btn.warn{color:#b3261e;border-color:#f0c9c6}
+.btn:active{filter:brightness(.95)}
+input[type=number],input[type=text],input[type=email],input[type=password],select{border:1px solid #cfd2d6;border-radius:8px;padding:8px 10px;background:#fff;min-width:0}
+input[type=number]{width:90px}
+input[type=color]{width:42px;height:36px;border:1px solid #cfd2d6;border-radius:8px;padding:2px;background:#fff}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #eef0f2;font-size:15px;vertical-align:middle}
+th{font-size:13px;color:#7a7c80;font-weight:600}
+.pbar{height:8px;background:#eef0f2;border-radius:4px;overflow:hidden;min-width:80px}
+.pbar i{display:block;height:100%}
+.seg{display:inline-flex;border:1px solid #cfd2d6;border-radius:10px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:8px 12px;cursor:pointer;font-weight:600}
+.seg button.act{background:var(--blau);color:#fff}
+.warnbox{background:#fff4e5;border:1px solid #f5d29a;color:#7a4b00;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+.okbox{background:#eef8e6;border:1px solid #cfe7b6;color:#365a12;border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0}
+
+.prize{display:grid;grid-template-columns:96px 1fr;gap:14px;align-items:start}
+.drop{width:96px;height:96px;border:2px dashed #c6cace;border-radius:12px;display:grid;place-items:center;text-align:center;font-size:12px;color:#8a8d91;cursor:pointer;background:#fafbfc center/contain no-repeat;position:relative}
+.drop.over{border-color:var(--blau);background-color:#e8f6fc}
+.drop .x{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:pointer;font-size:14px;line-height:24px;padding:0}
+.prize .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.prize label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#6b6e72}
+.prize.off{opacity:.6}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:999px;font-weight:700;font-size:14px;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;border:2px solid transparent}
+.chip.sel{border-color:var(--ink);box-shadow:0 0 0 3px rgba(0,0,0,.08)}
+.chip img{width:22px;height:22px;object-fit:contain}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
+.slot{border:2px solid #e3e5e8;border-radius:12px;padding:8px;min-height:82px;display:flex;flex-direction:column;gap:6px;background:#fff;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.slot .n{font-size:12px;color:#8a8d91;font-weight:700}
+.slot .p{overflow-wrap:anywhere;hyphens:auto;border-radius:8px;padding:6px 8px;font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;min-height:36px}
+.slot .p img{width:24px;height:24px;object-fit:contain}
+.slot.over{border-color:var(--blau);background:#e8f6fc}
+.ghost{position:fixed;z-index:100;pointer-events:none;opacity:.9;transform:translate(-50%,-50%) scale(1.05);box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#miniWheel{width:220px;height:220px}
+.flex2{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2b2d30;color:#fff;padding:10px 16px;border-radius:10px;z-index:200;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+<script src="firebase-config.js"></script>
+</head>
+<body>
+<div id="app">
+  <div id="brand">
+    <img id="logo" src="logo.png" alt="Louis-Lepoix-Schule" draggable="false">
+    <div id="smv"></div>
+  </div>
+  <div id="wheelArea">
+    <div id="wheelBox">
+      <div id="pointer"><svg width="54" height="62" viewBox="0 0 54 62"><path d="M27 60 L4 12 A24 24 0 0 1 50 12 Z" fill="#2b2d30"/><circle cx="27" cy="20" r="8" fill="#fff"/></svg></div>
+      <canvas id="wheel"></canvas>
+      <div id="hub"><div class="sq"><i></i><i></i><i style="background:var(--lila)"></i><i></i><i style="background:var(--orange)"></i><i style="background:var(--gelb)"></i><i style="background:var(--blau)"></i><i style="background:var(--rot)"></i><i style="background:var(--tuerkis)"></i></div></div>
+    </div>
+  </div>
+  <button id="spinBtn">DREHEN!</button>
+</div>
+<div id="syncDot" title=""></div>
+
+<div id="result"><div id="resultCard"><div class="bar"></div><div class="kicker"></div><h2></h2><img alt=""><div class="hint">Tippen zum Schließen</div></div></div>
+<canvas id="confetti"></canvas>
+
+<div class="modal" id="pinModal"><div id="pinBox"><h3>PIN eingeben</h3><div id="pinDots"></div><div id="pinPad"></div></div></div>
+
+<div id="admin">
+  <div id="adminTop"><h1>Einstellungen Glücksrad</h1><span id="adminSync" class="muted"></span><button class="btn pri" id="adminClose">Fertig</button></div>
+  <div id="adminTabs"></div>
+  <div id="adminBody"></div>
+</div>
+<input type="file" id="fileIn" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= Hilfsfunktionen ================= */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Math.random().toString(36).slice(2,9);
+function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
+function rand(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296}
+function sha256(ascii){function rr(v,a){return(v>>>a)|(v<<(32-a))}
+var mp=Math.pow,mw=mp(2,32),i,j,result="",words=[],abl=ascii.length*8,hash=[],k=[],pc=0,ic={};
+for(var c=2;pc<64;c++){if(!ic[c]){for(i=0;i<313;i+=c)ic[i]=c;hash[pc]=(mp(c,.5)*mw)|0;k[pc++]=(mp(c,1/3)*mw)|0}}
+ascii+="\x80";while(ascii.length%64-56)ascii+="\x00";
+for(i=0;i<ascii.length;i++){j=ascii.charCodeAt(i);if(j>>8)return"";words[i>>2]|=j<<((3-i)%4)*8}
+words[words.length]=((abl/mw)|0);words[words.length]=abl;
+for(j=0;j<words.length;){var w=words.slice(j,j+=16),oh=hash;hash=hash.slice(0,8);
+for(i=0;i<64;i++){var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
+var t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]+(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
+var t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
+hash=[(t1+t2)|0].concat(hash);hash[4]=(hash[4]+t1)|0}
+for(i=0;i<8;i++)hash[i]=(hash[i]+oh[i])|0}
+for(i=0;i<8;i++)for(j=3;j+1;j--){var b=(hash[i]>>(j*8))&255;result+=((b<16)?0:"")+b.toString(16)}return result}
+const pinHash=p=>sha256("smv-gluecksrad:"+p);
+function hexToRgb(h){h=(h||"#888").replace("#","");if(h.length===3)h=h.split("").map(c=>c+c).join("");const n=parseInt(h,16);return[(n>>16)&255,(n>>8)&255,n&255]}
+function lighten(h,f){const[r,g,b]=hexToRgb(h);const m=v=>Math.round(v+(255-v)*f).toString(16).padStart(2,"0");return"#"+m(r)+m(g)+m(b)}
+function textColor(h){const[r,g,b]=hexToRgb(h);return(0.299*r+0.587*g+0.114*b)>165?"#2b2d30":"#ffffff"}
+const PALETTE=["#1FA4D9","#EA6A29","#95BF3B","#A68ABA","#F5A826","#87CBCE","#FBEB4A","#717273"];
+
+/* ================= Konfiguration ================= */
+const LS_KEY="smv-gluecksrad-config-v1";
+function defaultConfig(){
+  const c={
+    version:1,updated:0,
+    title:"SMV",subtitle:"",buttonText:"DREHEN!",
+    mode:"quote",mainQuote:33.3,
+    prizes:[
+      {id:"kopfhoerer",name:"Kopfhörer",type:"main",weight:40,color:"#1FA4D9",image:"",active:true,replacement:""},
+      {id:"box",name:"Bluetooth-Box",type:"main",weight:25,color:"#EA6A29",image:"",active:true,replacement:""},
+      {id:"armband",name:"Fitnessarmband",type:"main",weight:20,color:"#95BF3B",image:"",active:true,replacement:""},
+      {id:"maus",name:"Maus",type:"main",weight:15,color:"#A68ABA",image:"",active:true,replacement:""},
+      {id:"suess",name:"Süßigkeit",type:"cons",weight:1,color:"#FBEB4A",image:"",active:true,replacement:""}
+    ],
+    fieldCount:12,fields:[],
+    pinHash:pinHash("4115"),
+    sound:true,volume:0.8,duration:6,confetti:true
+  };
+  c.fields=proposeFields(c);
+  return c;
+}
+function normalize(c){
+  const d=defaultConfig();
+  c=Object.assign({},d,c||{});
+  if(!Array.isArray(c.prizes)||!c.prizes.length)c.prizes=d.prizes;
+  c.prizes=c.prizes.map((p,i)=>Object.assign({id:uid(),name:"Preis",type:"main",weight:1,color:PALETTE[i%PALETTE.length],image:"",active:true,replacement:""},p));
+  c.fieldCount=Math.max(2,Math.min(24,parseInt(c.fieldCount)||12));
+  if(!Array.isArray(c.fields))c.fields=[];
+  const ids=new Set(c.prizes.map(p=>p.id));
+  c.fields=c.fields.slice(0,c.fieldCount).map(f=>ids.has(f)?f:"");
+  while(c.fields.length<c.fieldCount)c.fields.push("");
+  if(c.fields.every(f=>!f))c.fields=proposeFields(c);
+  return c;
+}
+const prizeById=(c,id)=>c.prizes.find(p=>p.id===id);
+/* Ein deaktivierter Preis wird durch seinen Ersatz dargestellt und gewonnen. */
+function resolve(c,id){let p=prizeById(c,id),n=0;while(p&&!p.active&&n<10){p=p.replacement?prizeById(c,p.replacement):null;n++}return p&&p.active?p:null}
+
+/* Wahrscheinlichkeiten: nur aktive Preise mit Gewicht > 0 und mindestens einem Feld */
+function probabilities(c){
+  const onWheel=new Set(c.fields.map(f=>resolve(c,f)).filter(Boolean).map(p=>p.id));
+  const elig=c.prizes.filter(p=>p.active&&p.weight>0&&onWheel.has(p.id));
+  const res={};
+  if(c.mode==="quote"){
+    const m=elig.filter(p=>p.type==="main"),k=elig.filter(p=>p.type!=="main");
+    let q=Math.max(0,Math.min(100,+c.mainQuote||0))/100;
+    if(!m.length)q=0;if(!k.length)q=m.length?1:0;
+    const sm=m.reduce((s,p)=>s+ +p.weight,0),sk=k.reduce((s,p)=>s+ +p.weight,0);
+    m.forEach(p=>res[p.id]=q*p.weight/sm);k.forEach(p=>res[p.id]=(1-q)*p.weight/sk);
+  }else{
+    const s=elig.reduce((a,p)=>a+ +p.weight,0);elig.forEach(p=>res[p.id]=p.weight/s);
+  }
+  return res;
+}
+function draw(c){
+  const pr=probabilities(c);const ids=Object.keys(pr);if(!ids.length)return null;
+  let r=rand(),acc=0;for(const id of ids){acc+=pr[id];if(r<acc)return id}return ids[ids.length-1];
+}
+/* Vorschlag Feldverteilung: Anteil Hauptpreis-Felder ≈ Hauptpreis-Quote, je Preis nach Gewicht, mind. 1 Feld, gleichmäßig verteilt */
+function proposeFields(c){
+  const N=c.fieldCount||12;
+  const act=c.prizes.filter(p=>p.active&&p.weight>0);
+  const m=act.filter(p=>p.type==="main"),k=act.filter(p=>p.type!=="main");
+  if(!act.length)return Array(N).fill("");
+  let share;
+  if(c.mode==="quote")share=(+c.mainQuote||0)/100;
+  else{const s=act.reduce((a,p)=>a+ +p.weight,0);share=m.reduce((a,p)=>a+ +p.weight,0)/s}
+  let nM=m.length?Math.round(N*share):0;
+  if(m.length)nM=Math.max(nM,Math.min(m.length,N-(k.length?k.length:0)));
+  if(k.length)nM=Math.min(nM,N-k.length);else nM=N;
+  if(!m.length)nM=0;
+  const alloc=(list,n)=>{ // größte Reste, mind. 1
+    const out={};if(!list.length||n<=0)return out;
+    const base=Math.min(1,Math.floor(n/list.length));list.forEach(p=>out[p.id]=base);
+    let rest=n-base*list.length;const s=list.reduce((a,p)=>a+ +p.weight,0);
+    const want=list.map(p=>({id:p.id,v:rest*p.weight/s}));
+    want.forEach(w=>{const f=Math.floor(w.v);out[w.id]+=f;rest-=f;w.r=w.v-f});
+    want.sort((a,b)=>b.r-a.r);for(let i=0;rest>0;i++,rest--)out[want[i%want.length].id]++;
+    return out;
+  };
+  const am=alloc(m,nM),ak=alloc(k,N-nM);
+  const seq=a=>{ // abwechselnd nach Preis, häufigster zuerst
+    const ids=Object.keys(a).sort((x,y)=>a[y]-a[x]);const cnt=Object.assign({},a);const out=[];
+    let left=Object.values(a).reduce((s,v)=>s+v,0);
+    while(left>0){for(const id of ids){if(cnt[id]>0){out.push(id);cnt[id]--;left--}}}
+    return out;
+  };
+  const sm=seq(am),sk=seq(ak);const out=[];let im=0,ik=0;
+  for(let i=0;i<N;i++){
+    const isMain=Math.floor((i+1)*nM/N)>Math.floor(i*nM/N);
+    out.push(isMain?(sm[im++]||sk[ik++]):(sk[ik++]||sm[im++]));
+  }
+  return out;
+}
+
+let cfg;
+try{cfg=normalize(JSON.parse(localStorage.getItem(LS_KEY)||"null"))}catch(e){cfg=defaultConfig()}
+
+/* ================= Sync (Firebase, optional) ================= */
+const FB_PATH="gluecksrad/config";
+let fb=null,fbUser=null,lastRemoteJSON="",pendingRemote=null,saveTimer=null;
+function saveLocal(){try{localStorage.setItem(LS_KEY,JSON.stringify(cfg))}catch(e){toast("Speicher voll – Bilder verkleinern")}}
+function save(){
+  cfg.updated=Date.now();saveLocal();renderWheel();
+  if(fb&&fbUser){clearTimeout(saveTimer);saveTimer=setTimeout(pushRemote,400)}
+  updateSyncUI();
+}
+function pushRemote(){
+  if(!fb||!fbUser)return;
+  const json=JSON.stringify(cfg);lastRemoteJSON=json;
+  fb.db.ref(FB_PATH).set(JSON.parse(json)).then(()=>updateSyncUI("gespeichert")).catch(e=>{updateSyncUI("Fehler: "+e.code);toast("Online-Speichern fehlgeschlagen")});
+}
+function applyRemote(val){
+  if(!val)return;
+  const json=JSON.stringify(val);
+  if(json===lastRemoteJSON&&json===JSON.stringify(cfg))return;
+  lastRemoteJSON=json;
+  if(spinning){pendingRemote=val;return}
+  cfg=normalize(val);saveLocal();renderWheel();applyTexts();
+  if($("#admin").classList.contains("show")){
+    const ae=document.activeElement;if(!(ae&&$("#adminBody").contains(ae)&&ae.matches("input,select")))renderAdmin();
+  }
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function initFirebase(){
+  const conf=window.FIREBASE_CONFIG;if(!conf)return updateSyncUI();
+  try{
+    const v="10.12.2",b=`https://www.gstatic.com/firebasejs/${v}/`;
+    await loadScript(b+"firebase-app-compat.js");
+    await Promise.all([loadScript(b+"firebase-auth-compat.js"),loadScript(b+"firebase-database-compat.js")]);
+    firebase.initializeApp(conf);
+    fb={db:firebase.database(),auth:firebase.auth(),connected:false};
+    fb.auth.onAuthStateChanged(u=>{fbUser=u;updateSyncUI();if($("#admin").classList.contains("show"))renderAdmin()});
+    fb.db.ref(".info/connected").on("value",s=>{fb.connected=!!s.val();updateSyncUI()});
+    fb.db.ref(FB_PATH).on("value",s=>{fb.remoteExists=s.exists();applyRemote(s.val());updateSyncUI()},e=>{fb.error=e.code;updateSyncUI()});
+  }catch(e){fb=null;console.warn(e);updateSyncUI("Firebase konnte nicht geladen werden")}
+}
+function syncState(){
+  if(!window.FIREBASE_CONFIG)return{cls:"",txt:"Lokaler Modus (kein Live-Sync eingerichtet)"};
+  if(!fb)return{cls:"err",txt:"Live-Sync: Verbindung wird aufgebaut / nicht verfügbar"};
+  if(fb.error)return{cls:"err",txt:"Live-Sync Fehler: "+fb.error};
+  if(!fb.connected)return{cls:"err",txt:"Live-Sync: offline – Rad läuft mit letztem Stand weiter"};
+  return{cls:"on",txt:"Live-Sync verbunden"+(fbUser?" · angemeldet als "+fbUser.email:" · nicht angemeldet (nur lesen)")};
+}
+function updateSyncUI(extra){
+  const s=syncState();const d=$("#syncDot");d.className=s.cls;d.title=s.txt;
+  const a=$("#adminSync");if(a)a.textContent=s.txt+(extra?" · "+extra:"");
+}
+
+/* ================= Rad zeichnen ================= */
+const wheel=$("#wheel"),wctx=wheel.getContext("2d");
+let size=400,angle=0,spinning=false;
+const imgCache={};
+function getImg(src,cb){if(!src)return null;let im=imgCache[src];if(im)return im.complete&&im.naturalWidth?im:null;im=new Image();im.onload=cb;im.src=src;imgCache[src]=im;return null}
+function fieldVisual(c){
+  const seen={};
+  return c.fields.map((f,i)=>{
+    const p=resolve(c,f);if(!p)return{p:null,fill:"#eceef0",ink:"#9a9b9c"};
+    seen[p.id]=(seen[p.id]||0)+1;
+    const alt=seen[p.id]%2===0;
+    const fill=alt?lighten(p.color,.35):p.color;
+    return{p,fill,ink:textColor(fill)};
+  });
+}
+function paintWheel(ctx,R,c,opts={}){
+  const N=c.fields.length,seg=2*Math.PI/N,vis=fieldVisual(c);
+  ctx.save();ctx.translate(R,R);
+  for(let i=0;i<N;i++){
+    const a0=-Math.PI/2+i*seg,a1=a0+seg,v=vis[i];
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R,a0,a1);ctx.closePath();ctx.fillStyle=v.fill;ctx.fill();
+    ctx.strokeStyle="#ffffff";ctx.lineWidth=Math.max(2,R*0.012);ctx.stroke();
+    ctx.save();ctx.rotate(a0+seg/2);
+    if(opts.numbers){ctx.fillStyle=v.ink;ctx.font=`800 ${R*0.16}px ${getComputedStyle(document.body).fontFamily}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(String(i+1),R*0.72,0);ctx.restore();continue}
+    if(v.p){
+      const im=getImg(v.p.image,renderWheel);
+      let textEnd=R*0.9;
+      if(im){
+        const s=Math.min(R*0.24,2*R*0.78*Math.sin(seg/2)*0.8);
+        ctx.save();ctx.translate(R*0.78,0);ctx.rotate(Math.PI/2);
+        const r=Math.min(s/im.naturalWidth,s/im.naturalHeight);ctx.drawImage(im,-im.naturalWidth*r/2,-im.naturalHeight*r/2,im.naturalWidth*r,im.naturalHeight*r);
+        ctx.restore();textEnd=R*0.78-s/2-R*0.03;
+      }
+      const maxLen=textEnd-R*0.2,maxH=2*(R*0.55)*Math.sin(seg/2)*0.62;
+      let fs=Math.min(R*0.085,maxH);
+      ctx.font=`800 ${fs}px ${getComputedStyle(document.body).fontFamily}`;
+      let wdt=ctx.measureText(v.p.name).width;
+      if(wdt>maxLen){fs=fs*maxLen/wdt;ctx.font=`800 ${fs}px ${getComputedStyle(document.body).fontFamily}`}
+      ctx.fillStyle=v.ink;ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillText(v.p.name,textEnd,0);
+    }
+    ctx.restore();
+  }
+  // Randpunkte
+  ctx.fillStyle="#ffffff";
+  for(let i=0;i<N;i++){const a=-Math.PI/2+i*seg;ctx.beginPath();ctx.arc(Math.cos(a)*R*0.955,Math.sin(a)*R*0.955,Math.max(2.5,R*0.018),0,7);ctx.fill()}
+  ctx.restore();
+}
+function layoutWheel(){
+  const area=$("#wheelArea").getBoundingClientRect();
+  size=Math.max(200,Math.floor(Math.min(area.width,area.height)*0.94)-20);
+  const dpr=Math.min(window.devicePixelRatio||1,2.5);
+  wheel.width=size*dpr;wheel.height=size*dpr;wheel.style.width=size+"px";wheel.style.height=size+"px";
+  $("#wheelBox").style.width=size+"px";$("#wheelBox").style.height=size+"px";
+  const hub=$("#hub");hub.style.width=hub.style.height=Math.round(size*0.17)+"px";
+  const ps=Math.max(40,size*0.1);const sv=$("#pointer svg");sv.setAttribute("width",ps);sv.setAttribute("height",ps*62/54);
+  $("#pointer").style.top=(-ps*0.35)+"px";
+  renderWheel();
+}
+function renderWheel(){
+  const dpr=wheel.width/size;wctx.setTransform(dpr,0,0,dpr,0,0);wctx.clearRect(0,0,size,size);
+  paintWheel(wctx,size/2,cfg);setAngle(angle);
+}
+function setAngle(a){angle=a;wheel.style.transform=`rotate(${a}deg)`}
+function applyTexts(){
+  $("#smv").innerHTML=esc(cfg.title||"")+(cfg.subtitle?`<small>${esc(cfg.subtitle)}</small>`:"");
+  $("#spinBtn").textContent=cfg.buttonText||"DREHEN!";
+}
+
+/* ================= Sound ================= */
+let actx=null;
+function ac(){if(!actx){const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;actx=new A()}if(actx.state==="suspended")actx.resume();return actx}
+function tone(f,t0,d,type="triangle",vol=.3){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(vol*cfg.volume,t0+0.015);g.gain.exponentialRampToValueAtTime(0.0001,t0+d);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+d+0.05)}
+let noiseBuf=null;
+function tickSound(){
+  if(!cfg.sound)return;const a=ac();if(!a)return;const t=a.currentTime;
+  if(!noiseBuf){noiseBuf=a.createBuffer(1,a.sampleRate*0.03,a.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}
+  const s=a.createBufferSource();s.buffer=noiseBuf;const f=a.createBiquadFilter();f.type="bandpass";f.frequency.value=2400;f.Q.value=1.2;
+  const g=a.createGain();g.gain.value=0.9*cfg.volume;s.connect(f).connect(g).connect(a.destination);s.start(t);
+  tone(1400,t,0.035,"square",0.05);
+}
+function jingle(main){
+  if(!cfg.sound)return;const a=ac();if(!a)return;const t=a.currentTime+0.05;
+  const N=n=>440*Math.pow(2,(n-69)/12);
+  if(main){
+    [[72,0,.14],[76,.12,.14],[79,.24,.14],[84,.36,.28],[79,.62,.12],[84,.74,.7]].forEach(([n,o,d])=>{tone(N(n),t+o,d+.1,"triangle",.32);tone(N(n-12),t+o,d+.1,"sine",.18)});
+    [[60,0],[64,.36],[67,.74]].forEach(([n,o])=>tone(N(n),t+o,.5,"sine",.15));
+  }else{
+    [[76,0,.12],[79,.11,.12],[84,.22,.4]].forEach(([n,o,d])=>tone(N(n),t+o,d,"triangle",.28));
+  }
+}
+
+/* ================= Konfetti ================= */
+const cf=$("#confetti"),cctx=cf.getContext("2d");let parts=[],cfRun=false;
+function confetti(){
+  if(!cfg.confetti)return;
+  const dpr=Math.min(devicePixelRatio||1,2);cf.width=innerWidth*dpr;cf.height=innerHeight*dpr;cctx.setTransform(dpr,0,0,dpr,0,0);
+  const cols=["#F5A826","#A68ABA","#95BF3B","#FBEB4A","#1FA4D9","#EA6A29","#87CBCE"];
+  for(let i=0;i<220;i++){const side=i%2?1:-1;parts.push({x:innerWidth/2+side*innerWidth*0.35,y:innerHeight*0.55,vx:-side*(4+Math.random()*9)+(Math.random()-.5)*6,vy:-(10+Math.random()*12),w:7+Math.random()*7,h:10+Math.random()*10,r:Math.random()*6,vr:(Math.random()-.5)*0.4,c:cols[i%cols.length],life:0})}
+  if(!cfRun){cfRun=true;requestAnimationFrame(cfStep)}
+}
+function cfStep(){
+  cctx.clearRect(0,0,innerWidth,innerHeight);
+  parts.forEach(p=>{p.vy+=0.35;p.vx*=0.99;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;p.life++;cctx.save();cctx.translate(p.x,p.y);cctx.rotate(p.r);cctx.fillStyle=p.c;cctx.fillRect(-p.w/2,-p.h/2*Math.cos(p.life*0.15),p.w,p.h*Math.cos(p.life*0.15));cctx.restore()});
+  parts=parts.filter(p=>p.y<innerHeight+40&&p.life<400);
+  if(parts.length)requestAnimationFrame(cfStep);else{cfRun=false;cctx.clearRect(0,0,innerWidth,innerHeight)}
+}
+
+/* ================= Drehen ================= */
+const easeOut=t=>1-Math.pow(1-t,4);
+function spin(){
+  if(spinning||$("#result").classList.contains("show"))return;
+  ac();wake();
+  const id=draw(cfg);
+  if(!id){toast("Keine gewinnbaren Preise eingestellt");return}
+  const N=cfg.fields.length,seg=360/N;
+  const idx=cfg.fields.map((f,i)=>{const p=resolve(cfg,f);return p&&p.id===id?i:-1}).filter(i=>i>=0);
+  const t=idx[Math.floor(rand()*idx.length)];
+  const jitter=(rand()-.5)*0.7;
+  const targetMod=((360-(t+0.5+jitter)*seg)%360+360)%360;
+  const cur=angle,curMod=((cur%360)+360)%360;
+  const turns=5+Math.floor(rand()*3);
+  const end=cur+turns*360+((targetMod-curMod)+360)%360;
+  const dur=Math.max(2,+cfg.duration||6)*1000,start=performance.now();
+  spinning=true;$("#spinBtn").disabled=true;
+  let lastSeg=Math.floor(cur/seg),lastTick=0;
+  const ptr=$("#pointer");
+  (function step(now){
+    const k=Math.min(1,(now-start)/dur),a=cur+(end-cur)*easeOut(k);setAngle(a);
+    const s=Math.floor(a/seg);
+    if(s!==lastSeg){lastSeg=s;if(now-lastTick>35){lastTick=now;tickSound();ptr.classList.remove("tick");void ptr.offsetWidth;ptr.classList.add("tick")}}
+    if(k<1)requestAnimationFrame(step);else finish(id);
+  })(start);
+}
+function finish(id){
+  setTimeout(()=>{
+    spinning=false;const p=prizeById(cfg,id);const main=p.type==="main";
+    const card=$("#resultCard");card.className=main?"main":"";
+    card.querySelector(".kicker").textContent=main?"Hauptgewinn!":"Gewonnen!";
+    card.querySelector("h2").textContent=p.name;
+    const im=card.querySelector("img");if(p.image){im.src=p.image;im.style.display="block"}else im.style.display="none";
+    $("#result").classList.add("show");jingle(main);if(main)confetti();
+    if(pendingRemote){const v=pendingRemote;pendingRemote=null;lastRemoteJSON="";applyRemote(v)}
+  },350);
+}
+$("#result").addEventListener("click",()=>{$("#result").classList.remove("show");$("#spinBtn").disabled=false});
+$("#spinBtn").addEventListener("click",spin);
+document.addEventListener("keydown",e=>{if((e.code==="Space"||e.code==="Enter")&&!$("#admin").classList.contains("show")&&!$("#pinModal").classList.contains("show")){e.preventDefault();if($("#result").classList.contains("show")){$("#result").click()}else spin()}});
+
+/* Bildschirm wach halten */
+let wl=null;async function wake(){try{if("wakeLock"in navigator&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&wl===null&&actx)wake()});
+
+/* ================= Versteckter Zugang: Logo lange drücken ================= */
+let lpTimer=null;
+const logo=$("#logo");
+logo.addEventListener("pointerdown",e=>{logo.classList.add("pressing");lpTimer=setTimeout(()=>{logo.classList.remove("pressing");openPin()},1500)});
+["pointerup","pointerleave","pointercancel"].forEach(ev=>logo.addEventListener(ev,()=>{clearTimeout(lpTimer);logo.classList.remove("pressing")}));
+logo.addEventListener("contextmenu",e=>e.preventDefault());
+let pinBuf="";
+function openPin(){if(spinning)return;pinBuf="";drawPin();$("#pinModal").classList.add("show")}
+function drawPin(){$("#pinDots").innerHTML=Array.from({length:Math.max(4,pinBuf.length)},(_,i)=>`<i class="${i<pinBuf.length?"f":""}"></i>`).join("")}
+$("#pinPad").innerHTML=["1","2","3","4","5","6","7","8","9","✕","0","OK"].map(k=>`<button data-k="${k}">${k}</button>`).join("");
+$("#pinPad").addEventListener("click",e=>{
+  const k=e.target.dataset.k;if(!k)return;
+  if(k==="✕"){if(pinBuf)pinBuf=pinBuf.slice(0,-1);else $("#pinModal").classList.remove("show")}
+  else if(k==="OK")checkPin();
+  else if(pinBuf.length<8){pinBuf+=k;if(pinBuf.length>=4&&pinHash(pinBuf)===cfg.pinHash)return checkPin()}
+  drawPin();
+});
+$("#pinModal").addEventListener("click",e=>{if(e.target.id==="pinModal")$("#pinModal").classList.remove("show")});
+function checkPin(){
+  if(pinHash(pinBuf)===cfg.pinHash){$("#pinModal").classList.remove("show");openAdmin()}
+  else{const b=$("#pinBox");b.classList.remove("shake");void b.offsetWidth;b.classList.add("shake");pinBuf="";drawPin()}
+}
+
+/* ================= Admin ================= */
+const TABS=[["chancen","Gewinnchancen"],["preise","Preise"],["felder","Felder"],["allgemein","Allgemein"],["sync","Live-Sync"]];
+let tab="chancen",selChip=null;
+function openAdmin(){$("#admin").classList.add("show");renderAdmin()}
+$("#adminClose").addEventListener("click",()=>{$("#admin").classList.remove("show");renderWheel()});
+function renderAdmin(){
+  $("#adminTabs").innerHTML=TABS.map(([k,l])=>`<button data-t="${k}" class="${k===tab?"act":""}">${l}</button>`).join("");
+  const b=$("#adminBody");
+  b.innerHTML=({chancen:tabChancen,preise:tabPreise,felder:tabFelder,allgemein:tabAllgemein,sync:tabSync})[tab]();
+  ({chancen:bindChancen,preise:bindPreise,felder:bindFelder,allgemein:bindAllgemein,sync:bindSync})[tab]();
+  updateSyncUI();
+}
+$("#adminTabs").addEventListener("click",e=>{if(e.target.dataset.t){tab=e.target.dataset.t;renderAdmin()}});
+function syncHint(){
+  if(fb&&!fbUser)return`<div class="warnbox">Live-Sync ist eingerichtet, aber dieses Gerät ist nicht angemeldet. Änderungen hier gelten nur lokal und werden beim nächsten Online-Update überschrieben. → Tab „Live-Sync“</div>`;
+  return"";
+}
+const pct=v=>(v*100).toLocaleString("de-DE",{maximumFractionDigits:1})+" %";
+const every=v=>v>0?"≈ jeder "+(1/v).toLocaleString("de-DE",{maximumFractionDigits:1})+". Dreh":"–";
+
+/* --- Gewinnchancen --- */
+function tabChancen(){
+  const pr=probabilities(cfg),q=cfg.mode==="quote";
+  const onWheel=new Set(cfg.fields.map(f=>resolve(cfg,f)).filter(Boolean).map(p=>p.id));
+  const warn=cfg.prizes.filter(p=>p.active&&p.weight>0&&!onWheel.has(p.id));
+  const mainSum=Object.entries(pr).filter(([id])=>prizeById(cfg,id).type==="main").reduce((s,[,v])=>s+v,0);
+  const rows=cfg.prizes.map(p=>{
+    const v=pr[p.id]||0;
+    return`<tr><td><b style="color:${esc(p.color)}">■</b> ${esc(p.name)}${p.active?"":` <span class="muted">(aus → ${esc(resolve(cfg,p.id)?.name||"–")})</span>`}</td>
+    <td class="muted">${p.type==="main"?"Hauptpreis":"Trostpreis"}</td>
+    <td><input type="number" min="0" step="1" data-w="${p.id}" value="${p.weight}" ${p.active?"":"disabled"}></td>
+    <td><div class="pbar"><i style="width:${v*100}%;background:${esc(p.color)}"></i></div></td>
+    <td><b>${pct(v)}</b><div class="muted">${every(v)}</div></td></tr>`}).join("");
+  return syncHint()+`
+  <div class="card"><h3>Modus</h3>
+    <div class="seg" id="modeSeg"><button data-m="quote" class="${q?"act":""}">Hauptpreis-Quote + Gewichtung</button><button data-m="free" class="${q?"":"act"}">Freie Gewichtung aller Preise</button></div>
+    <p class="muted">${q?"Die Quote legt fest, wie oft ein Hauptpreis fällt. Die Gewichte verteilen diesen Anteil auf die Hauptpreise bzw. den Rest auf die Trostpreise.":"Alle Gewichte zusammen ergeben 100 %. Gewicht 40 gegenüber 20 heißt: doppelt so wahrscheinlich."}</p>
+    ${q?`<div class="row"><b>Hauptpreis-Quote:</b><input type="number" id="quote" min="0" max="100" step="0.1" value="${cfg.mainQuote}"> %
+      <span class="muted">Schnellwahl:</span>${[2,3,4,5,10].map(n=>`<button class="btn" data-q="${n}">jeder ${n}.</button>`).join("")}</div>`:""}
+  </div>
+  <div class="card"><h3>Gewichtung & resultierende Chancen</h3>
+    <table><tr><th>Preis</th><th>Typ</th><th>Gewicht</th><th></th><th>Chance</th></tr>${rows}</table>
+    <p class="muted">Hauptpreis gesamt: <b>${pct(mainSum)}</b> (${every(mainSum)}). Die Feldverteilung auf dem Rad ist davon unabhängig – das Rad dreht immer auf ein passendes Feld.</p>
+    ${warn.length?`<div class="warnbox">Ohne Feld auf dem Rad und daher nicht gewinnbar: ${warn.map(p=>esc(p.name)).join(", ")}. → Tab „Felder“</div>`:""}
+  </div>
+  <div class="card"><h3>Test</h3><div class="row"><button class="btn" id="simBtn">10.000 Drehs simulieren</button><span class="muted">prüft die Einstellungen, ohne etwas zu verändern</span></div><div id="simOut"></div></div>`;
+}
+function bindChancen(){
+  $("#modeSeg").addEventListener("click",e=>{const m=e.target.dataset.m;if(m&&m!==cfg.mode){cfg.mode=m;save();renderAdmin()}});
+  const qi=$("#quote");if(qi)qi.addEventListener("change",()=>{cfg.mainQuote=Math.max(0,Math.min(100,parseFloat(qi.value.replace(",","."))||0));save();renderAdmin()});
+  document.querySelectorAll("[data-q]").forEach(b=>b.addEventListener("click",()=>{cfg.mainQuote=Math.round(1000/ +b.dataset.q)/10;save();renderAdmin()}));
+  document.querySelectorAll("[data-w]").forEach(i=>i.addEventListener("change",()=>{const p=prizeById(cfg,i.dataset.w);p.weight=Math.max(0,parseFloat(i.value.replace(",","."))||0);save();renderAdmin()}));
+  $("#simBtn").addEventListener("click",()=>{
+    const n=10000,cnt={};for(let i=0;i<n;i++){const id=draw(cfg);if(id)cnt[id]=(cnt[id]||0)+1}
+    $("#simOut").innerHTML=`<table><tr><th>Preis</th><th>Treffer</th><th>Anteil</th></tr>${cfg.prizes.filter(p=>cnt[p.id]).map(p=>`<tr><td>${esc(p.name)}</td><td>${cnt[p.id]}</td><td>${pct(cnt[p.id]/n)}</td></tr>`).join("")}</table>`;
+  });
+}
+
+/* --- Preise --- */
+function tabPreise(){
+  const opts=(p)=>cfg.prizes.filter(x=>x.id!==p.id&&x.active).map(x=>`<option value="${x.id}" ${p.replacement===x.id?"selected":""}>${esc(x.name)}</option>`).join("");
+  return syncHint()+cfg.prizes.map(p=>`
+  <div class="card prize ${p.active?"":"off"}" data-pid="${p.id}">
+    <div class="drop" data-img="${p.id}" style="${p.image?`background-image:url(${p.image})`:""}">${p.image?`<button class="x" data-rmimg="${p.id}" title="Bild entfernen">✕</button>`:"Bild hierher ziehen oder tippen"}</div>
+    <div>
+      <div class="fields">
+        <label>Name<input type="text" data-f="name" value="${esc(p.name)}"></label>
+        <label>Typ<select data-f="type"><option value="main" ${p.type==="main"?"selected":""}>Hauptpreis</option><option value="cons" ${p.type!=="main"?"selected":""}>Trostpreis</option></select></label>
+        <label>Gewicht<input type="number" min="0" step="1" data-f="weight" value="${p.weight}"></label>
+        <label>Farbe<span class="row"><input type="color" data-f="color" value="${esc(p.color)}">${PALETTE.map(c=>`<button class="btn" style="width:24px;height:24px;padding:0;background:${c};border-radius:6px" data-col="${c}"></button>`).join("")}</span></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-weight:600"><input type="checkbox" data-f="active" ${p.active?"checked":""}> aktiv</label>
+        ${p.active?"":`<label style="flex-direction:row;align-items:center;gap:8px">ersetzen durch <select data-f="replacement"><option value="">– (Felder ohne Gewinn)</option>${opts(p)}</select></label>`}
+        <span style="flex:1"></span>
+        <button class="btn warn" data-del="${p.id}">Löschen</button>
+      </div>
+      ${p.active?"":`<div class="muted" style="margin-top:6px">Ausgeschaltet: Die Felder dieses Preises zeigen und vergeben jetzt „${esc(resolve(cfg,p.id)?.name||"nichts")}“.</div>`}
+    </div>
+  </div>`).join("")+`<div class="row"><button class="btn pri" id="addPrize">+ Preis hinzufügen</button><span class="muted">Bilder: am Laptop per Drag & Drop, am iPad antippen (Fotos/Dateien).</span></div>`;
+}
+function bindPreise(){
+  document.querySelectorAll(".prize").forEach(card=>{
+    const p=prizeById(cfg,card.dataset.pid);
+    card.querySelectorAll("[data-f]").forEach(inp=>{
+      const f=inp.dataset.f;
+      inp.addEventListener(inp.type==="text"?"input":"change",()=>{
+        if(f==="active"){p.active=inp.checked;if(!p.active&&!p.replacement){const r=cfg.prizes.find(x=>x.id!==p.id&&x.active&&x.type!=="main")||cfg.prizes.find(x=>x.id!==p.id&&x.active);p.replacement=r?r.id:""}save();renderAdmin();return}
+        if(f==="weight")p.weight=Math.max(0,parseFloat(inp.value.replace(",","."))||0);
+        else p[f]=inp.value;
+        save();if(f!=="name")renderAdmin();
+      });
+    });
+    card.querySelectorAll("[data-col]").forEach(b=>b.addEventListener("click",()=>{p.color=b.dataset.col;save();renderAdmin()}));
+  });
+  document.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",()=>{
+    const p=prizeById(cfg,b.dataset.del);if(!confirm(`„${p.name}“ löschen?`))return;
+    cfg.prizes=cfg.prizes.filter(x=>x.id!==p.id);cfg.prizes.forEach(x=>{if(x.replacement===p.id)x.replacement=""});
+    cfg.fields=cfg.fields.map(f=>f===p.id?"":f);save();renderAdmin();
+  }));
+  $("#addPrize").addEventListener("click",()=>{cfg.prizes.push({id:uid(),name:"Neuer Preis",type:"main",weight:10,color:PALETTE[cfg.prizes.length%PALETTE.length],image:"",active:true,replacement:""});save();renderAdmin()});
+  bindImageDrops();
+}
+function bindImageDrops(){
+  document.querySelectorAll("[data-img]").forEach(z=>{
+    const id=z.dataset.img;
+    z.addEventListener("click",e=>{if(e.target.dataset.rmimg)return;pickImage(id)});
+    z.addEventListener("dragover",e=>{e.preventDefault();z.classList.add("over")});
+    z.addEventListener("dragleave",()=>z.classList.remove("over"));
+    z.addEventListener("drop",e=>{e.preventDefault();z.classList.remove("over");const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)setImage(id,f)});
+  });
+  document.querySelectorAll("[data-rmimg]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();prizeById(cfg,b.dataset.rmimg).image="";save();renderAdmin()}));
+}
+let pickFor=null;
+function pickImage(id){pickFor=id;const fi=$("#fileIn");fi.value="";fi.click()}
+$("#fileIn").addEventListener("change",e=>{const f=e.target.files[0];if(f&&pickFor)setImage(pickFor,f)});
+function setImage(id,file){
+  if(!file.type.startsWith("image/")){toast("Bitte eine Bilddatei verwenden");return}
+  const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{
+    const max=220,r=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight));
+    const c=document.createElement("canvas");c.width=Math.round(im.naturalWidth*r);c.height=Math.round(im.naturalHeight*r);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    let d=c.toDataURL("image/png");if(d.length>120000)d=c.toDataURL("image/jpeg",0.85);
+    URL.revokeObjectURL(url);prizeById(cfg,id).image=d;save();renderAdmin();toast("Bild gespeichert");
+  };
+  im.onerror=()=>toast("Bild konnte nicht gelesen werden");
+  im.src=url;
+}
+
+/* --- Felder --- */
+function chipHTML(p,extra=""){return`<span class="chip ${extra}" data-chip="${p.id}" style="background:${esc(p.color)};color:${textColor(p.color)}">${p.image?`<img src="${p.image}" alt="">`:""}${esc(p.name)}</span>`}
+function tabFelder(){
+  const prop=proposeFields(cfg);
+  const cnt=a=>{const o={};a.forEach(f=>{const p=resolve(cfg,f);if(p)o[p.id]=(o[p.id]||0)+1});return o};
+  const pc=cnt(prop),cc=cnt(cfg.fields);
+  const fmt=o=>cfg.prizes.filter(p=>o[p.id]).map(p=>`${esc(p.name)} ×${o[p.id]}`).join(", ");
+  const same=JSON.stringify(prop)===JSON.stringify(cfg.fields);
+  const nMainProp=prop.filter(f=>prizeById(cfg,f)?.type==="main").length;
+  return syncHint()+`
+  <div class="card"><h3>Vorschlag</h3>
+    <p>${nMainProp} Hauptpreis-Felder und ${prop.length-nMainProp} Trostpreis-Felder – passend zur eingestellten Quote, gleichmäßig verteilt:<br><b>${fmt(pc)}</b></p>
+    <p class="muted">Die Felder sind nur die Optik. Wie oft ein Preis fällt, regeln allein die Gewinnchancen; das Rad stoppt dann auf einem Feld des gezogenen Preises.</p>
+    ${same?`<div class="okbox">Das Rad nutzt aktuell genau diesen Vorschlag.</div>`:`<button class="btn pri" id="useProp">Vorschlag übernehmen</button>`}
+  </div>
+  <div class="card"><h3>Felder anordnen</h3>
+    <div class="row"><b>Anzahl Felder:</b><input type="number" id="fcount" min="2" max="24" value="${cfg.fieldCount}"></div>
+    <p class="muted">Preis aus der Leiste auf ein Feld ziehen – oder Preis antippen und dann Feld antippen. Felder untereinander ziehen = tauschen. Bilddatei auf ein Feld ziehen = Bild für diesen Preis.</p>
+    <div class="chips" id="palette">${cfg.prizes.filter(p=>p.active).map(p=>chipHTML(p,selChip===p.id?"sel":"")).join("")}</div>
+    <div class="flex2" style="margin-top:12px">
+      <canvas id="miniWheel" width="440" height="440"></canvas>
+      <div style="flex:1;min-width:280px">
+        <div class="muted">Aktuell: ${fmt(cc)||"–"}</div>
+        <div class="slots" id="slots">${cfg.fields.map((f,i)=>{const p=resolve(cfg,f);return`<div class="slot" data-slot="${i}"><span class="n">Feld ${i+1}${i===0?" (oben)":""}</span>${p?`<span class="p" style="background:${esc(p.color)};color:${textColor(p.color)}">${p.image?`<img src="${p.image}" alt="">`:""}${esc(p.name)}</span>`:`<span class="p" style="background:#eceef0;color:#888">leer</span>`}</div>`}).join("")}</div>
+      </div>
+    </div>
+  </div>`;
+}
+function bindFelder(){
+  const mw=$("#miniWheel"),mc=mw.getContext("2d");mc.clearRect(0,0,440,440);paintWheel(mc,220,cfg,{numbers:true});
+  const up=$("#useProp");if(up)up.addEventListener("click",()=>{cfg.fields=proposeFields(cfg);save();renderAdmin()});
+  $("#fcount").addEventListener("change",e=>{
+    const n=Math.max(2,Math.min(24,parseInt(e.target.value)||12));cfg.fieldCount=n;
+    const old=cfg.fields;cfg.fields=proposeFields(cfg);
+    if(!confirm("Feldanzahl geändert. Vorschlag für die neue Anzahl übernehmen? (Abbrechen = bisherige Felder kürzen/auffüllen)")){cfg.fields=old.slice(0,n);while(cfg.fields.length<n)cfg.fields.push("")}
+    save();renderAdmin();
+  });
+  // Bilddateien auf Feld
+  document.querySelectorAll("[data-slot]").forEach(s=>{
+    s.addEventListener("dragover",e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes("Files")){e.preventDefault();s.classList.add("over")}});
+    s.addEventListener("dragleave",()=>s.classList.remove("over"));
+    s.addEventListener("drop",e=>{e.preventDefault();s.classList.remove("over");const f=e.dataTransfer.files&&e.dataTransfer.files[0];const p=resolve(cfg,cfg.fields[+s.dataset.slot]);if(f&&p)setImage(p.id,f);else if(f)toast("Feld ist leer – erst einen Preis zuweisen")});
+  });
+  // Zeiger-basiertes Drag & Drop (Maus + Touch)
+  let drag=null;
+  const start=(e,kind,val,el)=>{drag={kind,val,el,x:e.clientX,y:e.clientY,moved:false,ghost:null};el.setPointerCapture?.(e.pointerId)};
+  $("#palette").querySelectorAll("[data-chip]").forEach(c=>c.addEventListener("pointerdown",e=>{e.preventDefault();start(e,"chip",c.dataset.chip,c)}));
+  $("#slots").querySelectorAll("[data-slot]").forEach(s=>s.addEventListener("pointerdown",e=>{e.preventDefault();start(e,"slot",+s.dataset.slot,s)}));
+  const overSlot=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest?el.closest("[data-slot]"):null};
+  const onMove=e=>{
+    if(!drag)return;
+    if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>8){drag.moved=true;const g=drag.el.cloneNode(true);g.classList.add("ghost");g.style.width=drag.el.offsetWidth+"px";document.body.appendChild(g);drag.ghost=g}
+    if(drag.moved){drag.ghost.style.left=e.clientX+"px";drag.ghost.style.top=e.clientY+"px";document.querySelectorAll(".slot.over").forEach(s=>s.classList.remove("over"));const s=overSlot(e.clientX,e.clientY);if(s)s.classList.add("over")}
+  };
+  const onUp=e=>{
+    if(!drag)return;const d=drag;drag=null;
+    document.querySelectorAll(".slot.over").forEach(s=>s.classList.remove("over"));
+    if(d.ghost)d.ghost.remove();
+    if(d.moved){
+      const s=overSlot(e.clientX,e.clientY);if(!s)return;const t=+s.dataset.slot;
+      if(d.kind==="chip")cfg.fields[t]=d.val;
+      else if(d.val!==t){const tmp=cfg.fields[t];cfg.fields[t]=cfg.fields[d.val];cfg.fields[d.val]=tmp}
+      save();renderAdmin();
+    }else{ // Tippen
+      if(d.kind==="chip"){selChip=selChip===d.val?null:d.val;renderAdmin()}
+      else if(selChip){cfg.fields[d.val]=selChip;save();renderAdmin()}
+      else toast("Erst einen Preis oben antippen, dann das Feld");
+    }
+  };
+  const body=$("#adminBody");
+  body.onpointermove=onMove;body.onpointerup=onUp;body.onpointercancel=()=>{if(drag&&drag.ghost)drag.ghost.remove();drag=null};
+}
+
+/* --- Allgemein --- */
+function tabAllgemein(){
+  return syncHint()+`
+  <div class="card"><h3>Texte</h3><div class="prize" style="grid-template-columns:1fr"><div class="fields">
+    <label>Text unter dem Logo<input type="text" id="gTitle" value="${esc(cfg.title)}"></label>
+    <label>Zweite Zeile (optional)<input type="text" id="gSub" value="${esc(cfg.subtitle)}" placeholder="z. B. Weihnachtsbasar 2026"></label>
+    <label>Button-Text<input type="text" id="gBtn" value="${esc(cfg.buttonText)}"></label>
+  </div></div></div>
+  <div class="card"><h3>Effekte</h3>
+    <div class="row"><label class="row"><input type="checkbox" id="gSound" ${cfg.sound?"checked":""}> Sound (Ratschen + Jingle)</label>
+    <span class="muted">Lautstärke</span><input type="range" id="gVol" min="0" max="1" step="0.05" value="${cfg.volume}">
+    <button class="btn" id="gTest">Ton testen</button></div>
+    <div class="row" style="margin-top:10px"><label class="row"><input type="checkbox" id="gConf" ${cfg.confetti?"checked":""}> Konfetti bei Hauptpreis</label>
+    <span class="muted">Drehdauer</span><input type="number" id="gDur" min="2" max="15" step="0.5" value="${cfg.duration}"> s</div>
+    <p class="muted">iPad: Stummschalter/Lautlos aus, sonst bleibt Safari still.</p>
+  </div>
+  <div class="card"><h3>PIN ändern</h3><div class="row"><input type="password" inputmode="numeric" id="pin1" placeholder="neue PIN (mind. 4 Ziffern)"><input type="password" inputmode="numeric" id="pin2" placeholder="wiederholen"><button class="btn pri" id="pinSave">Speichern</button></div>
+    <p class="muted">Gilt nach dem Speichern auf allen verbundenen Geräten.</p></div>
+  <div class="card"><h3>Sicherung</h3><div class="row">
+    <button class="btn" id="exp">Einstellungen exportieren (.json)</button>
+    <button class="btn" id="imp">Importieren</button>
+    <button class="btn warn" id="rst">Auf Standard zurücksetzen</button></div></div>`;
+}
+function bindAllgemein(){
+  $("#gTitle").addEventListener("input",e=>{cfg.title=e.target.value;applyTexts();save()});
+  $("#gSub").addEventListener("input",e=>{cfg.subtitle=e.target.value;applyTexts();save()});
+  $("#gBtn").addEventListener("input",e=>{cfg.buttonText=e.target.value;applyTexts();save()});
+  $("#gSound").addEventListener("change",e=>{cfg.sound=e.target.checked;save()});
+  $("#gConf").addEventListener("change",e=>{cfg.confetti=e.target.checked;save()});
+  $("#gVol").addEventListener("change",e=>{cfg.volume=+e.target.value;save()});
+  $("#gDur").addEventListener("change",e=>{cfg.duration=Math.max(2,Math.min(15,parseFloat(e.target.value)||6));save()});
+  $("#gTest").addEventListener("click",()=>{ac();let n=0;const iv=setInterval(()=>{tickSound();if(++n>8){clearInterval(iv);jingle(true);confetti()}},90)});
+  $("#pinSave").addEventListener("click",()=>{
+    const a=$("#pin1").value,b=$("#pin2").value;
+    if(!/^\d{4,8}$/.test(a))return toast("PIN: 4–8 Ziffern");if(a!==b)return toast("PINs stimmen nicht überein");
+    cfg.pinHash=pinHash(a);save();$("#pin1").value=$("#pin2").value="";toast("PIN geändert");
+  });
+  $("#exp").addEventListener("click",()=>{const b=new Blob([JSON.stringify(cfg,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="gluecksrad-einstellungen.json";a.click()});
+  $("#imp").addEventListener("click",()=>{const i=document.createElement("input");i.type="file";i.accept="application/json,.json";i.onchange=()=>{const r=new FileReader();r.onload=()=>{try{cfg=normalize(JSON.parse(r.result));save();applyTexts();renderAdmin();toast("Importiert")}catch(e){toast("Datei ungültig")}};r.readAsText(i.files[0])};i.click()});
+  $("#rst").addEventListener("click",()=>{if(confirm("Alle Einstellungen (inkl. Preise, Bilder, PIN) auf Standard zurücksetzen?")){cfg=defaultConfig();save();applyTexts();renderAdmin()}});
+}
+
+/* --- Live-Sync --- */
+function tabSync(){
+  const s=syncState();
+  if(!window.FIREBASE_CONFIG)return`<div class="card"><h3>Live-Sync</h3><p>${s.txt}.</p><p class="muted">Einstellungen gelten nur auf diesem Gerät. Für Live-Änderungen vom Laptop aus: Firebase einrichten und den Konfigurationsblock in <code>firebase-config.js</code> eintragen (siehe ANLEITUNG.md). Alternativ: am Laptop exportieren, am iPad importieren (Tab „Allgemein“).</p></div>`;
+  return`<div class="card"><h3>Status</h3><p class="${s.cls==="on"?"okbox":"warnbox"}">${esc(s.txt)}</p>
+  ${fb&&fb.remoteExists===false?`<div class="warnbox">Online sind noch keine Einstellungen gespeichert.</div>`:""}</div>
+  <div class="card"><h3>${fbUser?"Angemeldet":"Anmelden (zum Ändern)"}</h3>
+  ${fbUser?`<div class="row"><span>${esc(fbUser.email)}</span><button class="btn" id="logout">Abmelden</button><button class="btn pri" id="pushNow">Diese Einstellungen jetzt online speichern</button></div>
+    <p class="muted">Jede Änderung wird automatisch online gespeichert und erscheint sofort auf allen Geräten (nicht während eines laufenden Drehs).</p>`
+  :`<div class="row"><input type="email" id="fbMail" placeholder="E-Mail" autocomplete="username"><input type="password" id="fbPw" placeholder="Passwort" autocomplete="current-password"><button class="btn pri" id="login">Anmelden</button></div>
+    <p class="muted">Nur das in Firebase angelegte Admin-Konto. Ohne Anmeldung zeigt dieses Gerät die Online-Einstellungen nur an.</p>`}</div>`;
+}
+function bindSync(){
+  const li=$("#login");if(li)li.addEventListener("click",()=>{fb.auth.signInWithEmailAndPassword($("#fbMail").value.trim(),$("#fbPw").value).then(()=>{toast("Angemeldet");if(fb.remoteExists===false)pushRemote()}).catch(e=>toast("Anmeldung fehlgeschlagen: "+e.code))});
+  const lo=$("#logout");if(lo)lo.addEventListener("click",()=>fb.auth.signOut());
+  const pn=$("#pushNow");if(pn)pn.addEventListener("click",()=>{pushRemote();toast("Online gespeichert")});
+}
+
+/* ================= Start ================= */
+applyTexts();
+new ResizeObserver(()=>layoutWheel()).observe($("#wheelArea"));
+window.addEventListener("orientationchange",()=>setTimeout(layoutWheel,250));
+layoutWheel();
+initFirebase();
+if(/[?#&]admin/.test(location.href))setTimeout(openPin,300);
+</script>
+</body>
+</html>
