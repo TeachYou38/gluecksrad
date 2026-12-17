@@ -19,17 +19,28 @@ Ab hier läuft das Rad bereits – Einstellungen dann nur lokal pro Gerät.
 ## 3. Live-Sync Laptop → iPad (Firebase, kostenlos, ca. 10 Min.)
 1. console.firebase.google.com → **Projekt hinzufügen** (z. B. `smv-gluecksrad`, Analytics aus).
 2. **Build → Realtime Database → Datenbank erstellen** → Standort *europe-west1* → „Im gesperrten Modus starten“.
-3. Tab **Regeln** → ersetzen durch (E-Mail anpassen) → Veröffentlichen:
+3. Tab **Regeln** → Inhalt komplett ersetzen, `DEINE@MAIL.de` an allen 5 Stellen anpassen → Veröffentlichen:
    ```json
    {
      "rules": {
        "gluecksrad": {
          ".read": true,
-         ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'"
+         "config": { ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'" },
+         "sounds": { ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'" },
+         "stats": {
+           "$day": {
+             ".write": "auth != null && auth.token.email === 'DEINE@MAIL.de'",
+             "$prize": {
+               ".write": true,
+               ".validate": "newData.isNumber() && ((auth != null && auth.token.email === 'DEINE@MAIL.de') || newData.val() === (data.exists() ? data.val() : 0) + 1)"
+             }
+           }
+         }
        }
      }
    }
    ```
+   Bedeutung: Jeder darf lesen; Einstellungen und Sounds ändert nur dein Konto; das iPad darf ohne Login Gewinne zählen, aber nur jeweils um +1.
 4. **Build → Authentication → Loslegen → E-Mail/Passwort** aktivieren → Tab **Users → Nutzer hinzufügen** (diese E-Mail + Passwort).
 5. **Projekteinstellungen (Zahnrad) → Meine Apps → Web (</>)** → App registrieren → den `firebaseConfig`-Block kopieren.
 6. In GitHub `firebase-config.js` bearbeiten (Stift-Symbol): `window.FIREBASE_CONFIG = null;` ersetzen durch
@@ -38,6 +49,15 @@ Ab hier läuft das Rad bereits – Einstellungen dann nur lokal pro Gerät.
 
 Danach: jede Änderung am Laptop erscheint sofort auf dem iPad (läuft gerade ein Dreh, erst danach). Das iPad muss nicht angemeldet sein. Grüner Punkt unten rechts = verbunden.
 Fällt das WLAN aus, dreht das Rad mit dem letzten Stand weiter.
+
+## Testmodus / Statistik
+- Einstellungen → Tab **Modus & Statistik**: „Testmodus“ (nichts wird gezählt, Hinweis oben auf dem Rad) oder „Live – wird gezählt“.
+- Statistik pro Tag: Anzahl je Preis, Drehs gesamt, Einnahmen (Preis pro Dreh einstellbar), CSV-Export.
+- Mit Live-Sync: Zählung aller Geräte online; ohne: nur auf dem jeweiligen Gerät.
+
+## Sounds
+- Standard: Applaus (Trostpreis), Jubel + Applaus (Hauptpreis) aus dem Ordner `sounds/`.
+- Eigene Datei: Tab **Allgemein → Gewinn-Sounds** (max. 1,5 MB, z. B. freie Sounds von pixabay.com/sound-effects).
 
 ## Hinweise
 - Gewinnchancen sind nur im PIN-geschützten Bereich sichtbar.
